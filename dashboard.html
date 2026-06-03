@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Course Correct — Coordinator Dashboard</title>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+<!-- Leaflet.js — free open-source maps (no API key needed) -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500;600&display=swap');
+/* ── Variables (same brand as shop) ── */
+:root {
+  --orange:   #C8F135;
+  --bg:       #0D0618;
+  --surface:  #160C28;
+  --card:     #1E1038;
+  --border:   #ffffff14;
+  --border2:  #ffffff22;
+  --text:     #F0F0F8;
+  --muted:    #9090AA;
+  --hint:     #606075;
+  --success:  #22C55E;
+  --warning:  #F59E0B;
+  --danger:   #EF4444;
+  --font: 'DM Sans', system-ui, sans-serif;
+}
+*,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+body { background:var(--bg); color:var(--text); font-family:var(--font); min-height:100vh; }
+
+/* ── Header ── */
+.dash-header {
+  position: sticky; top:0; z-index:200;
+  background: rgba(10,10,15,0.95);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 20px;
+  height: 60px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.dash-logo { display:flex; align-items:center; gap:10px; font-weight:800; font-size:17px; }
+.dash-logo span { color:var(--orange); }
+.dash-badge { background:var(--orange); color:#1A0A2E; border-radius:20px; padding:3px 10px; font-size:12px; font-weight:700; }
+.dash-live { display:flex; align-items:center; gap:6px; font-size:13px; color:var(--success); }
+.dash-live::before { content:''; display:block; width:8px; height:8px; border-radius:50%; background:var(--success); animation: pulse 1.5s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+/* ── Layout ── */
+.dash-layout {
+  display: grid;
+  grid-template-columns: 380px 1fr;
+  height: calc(100vh - 60px);
+}
+
+/* ── Sidebar ── */
+.sidebar {
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+.sidebar-top {
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex; gap: 8px; flex-wrap: wrap;
+}
+.filter-btn {
+  padding: 6px 14px; border-radius: 20px; border: 1px solid var(--border2);
+  background: transparent; color: var(--muted); font-size: 12px; font-weight: 600;
+  cursor: pointer; transition: all 0.15s;
+}
+.filter-btn.active { background: var(--orange); border-color: var(--orange); color: #fff; }
+.filter-btn:hover:not(.active) { border-color: var(--orange); color: var(--orange); }
+
+.orders-list { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:8px; }
+.orders-list::-webkit-scrollbar { width:4px; }
+.orders-list::-webkit-scrollbar-track { background: transparent; }
+.orders-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius:2px; }
+
+/* ── Order card ── */
+.order-card {
+  background: var(--card);
+  border: 1px solid var(--border2);
+  border-radius: 12px;
+  padding: 14px;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.1s;
+  position: relative;
+}
+.order-card:hover { border-color: var(--orange); transform: translateX(2px); }
+.order-card.selected { border-color: var(--orange); background: rgba(255,107,53,0.08); }
+.order-card.no-gps { border-left: 3px solid var(--warning); }
+
+.oc-top { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px; }
+.oc-ref { font-size:13px; font-weight:700; color:var(--orange); font-family:monospace; }
+.oc-time { font-size:11px; color:var(--hint); }
+.oc-name { font-size:14px; font-weight:600; margin-bottom:2px; }
+.oc-phone { font-size:12px; color:var(--muted); margin-bottom:6px; }
+.oc-items { font-size:12px; color:var(--muted); margin-bottom:8px; line-height:1.5; }
+.oc-location { font-size:12px; color:var(--text); margin-bottom:8px; }
+.oc-location strong { color:var(--orange); }
+
+.oc-bottom { display:flex; justify-content:space-between; align-items:center; }
+.oc-total { font-size:14px; font-weight:700; }
+.status-pill {
+  padding: 3px 10px; border-radius: 20px;
+  font-size: 11px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.5px;
+}
+.status-pending  { background:rgba(245,158,11,0.18); color:var(--warning); }
+.status-on-the-way { background:rgba(59,130,246,0.18); color:#60A5FA; }
+.status-delivered { background:rgba(34,197,94,0.18); color:var(--success); }
+.status-cancelled { background:rgba(239,68,68,0.18); color:var(--danger); }
+
+.oc-actions { display:flex; gap:6px; margin-top:10px; }
+.oc-actions button {
+  flex:1; padding:6px 0; border-radius:8px; border:1px solid var(--border2);
+  background:transparent; color:var(--muted); font-size:11px; font-weight:600;
+  cursor:pointer; transition: all 0.15s;
+}
+.oc-actions button:hover { border-color:var(--orange); color:var(--orange); }
+.oc-actions .btn-map { border-color:rgba(59,130,246,0.4); color:#60A5FA; }
+.oc-actions .btn-map:hover { background:rgba(59,130,246,0.12); }
+.oc-actions .btn-deliver { border-color:rgba(34,197,94,0.4); color:var(--success); }
+.oc-actions .btn-deliver:hover { background:rgba(34,197,94,0.12); }
+
+.no-gps-badge {
+  font-size:10px; background:rgba(245,158,11,0.15); color:var(--warning);
+  border-radius:4px; padding:2px 6px; display:inline-block; margin-bottom:4px;
+}
+
+/* ── Map panel ── */
+.map-panel { position:relative; }
+#map { width:100%; height:100%; background:#0d0d18; }
+
+/* Leaflet dark override */
+.leaflet-tile { filter: brightness(0.85) saturate(0.8); }
+
+.map-overlay {
+  position:absolute; top:16px; left:16px; z-index:400;
+  background:rgba(10,10,15,0.88); backdrop-filter:blur(10px);
+  border:1px solid var(--border2); border-radius:12px;
+  padding:12px 16px;
+}
+.map-overlay h3 { font-size:13px; font-weight:700; margin-bottom:8px; }
+.legend-item { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); margin-bottom:4px; }
+.legend-dot { width:12px; height:12px; border-radius:50%; flex-shrink:0; }
+
+.empty-state {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  height:100%; gap:12px; color:var(--hint); text-align:center; padding:40px;
+}
+.empty-state div:first-child { font-size:48px; }
+.empty-state h3 { font-size:16px; color:var(--muted); }
+.empty-state p { font-size:13px; line-height:1.6; }
+
+/* ── Stats bar ── */
+.stats-bar {
+  display:flex; gap:1px; border-bottom:1px solid var(--border);
+}
+.stat-item {
+  flex:1; padding:12px 16px; text-align:center;
+  border-right:1px solid var(--border);
+}
+.stat-item:last-child { border-right:none; }
+.stat-num { font-size:22px; font-weight:800; }
+.stat-label { font-size:11px; color:var(--muted); margin-top:2px; }
+.stat-orange { color:var(--orange); }
+.stat-blue   { color:#60A5FA; }
+.stat-green  { color:var(--success); }
+.stat-warn   { color:var(--warning); }
+
+/* ── Login screen ── */
+.login-wrap {
+  display:flex; align-items:center; justify-content:center;
+  min-height:100vh; padding:24px;
+}
+.login-card {
+  background:var(--card); border:1px solid var(--border2); border-radius:20px;
+  padding:40px 32px; width:100%; max-width:380px; text-align:center;
+}
+.login-logo { font-size:40px; margin-bottom:16px; }
+.login-card h1 { font-size:22px; font-weight:800; margin-bottom:6px; }
+.login-card p { color:var(--muted); font-size:14px; margin-bottom:28px; }
+.code-inputs {
+  display:flex; gap:10px; justify-content:center; margin-bottom:8px;
+}
+.code-digit {
+  width:48px; height:58px; border-radius:12px;
+  border:2px solid var(--border2); background:var(--surface);
+  color:var(--text); font-size:26px; font-weight:800; text-align:center;
+  font-family:var(--font); outline:none; transition:border-color 0.15s, transform 0.1s;
+  caret-color: transparent;
+}
+.code-digit:focus { border-color:var(--orange); transform:scale(1.06); }
+.code-digit.filled { border-color:var(--orange); }
+.code-digit.shake  { animation: shake 0.35s ease; }
+.login-err { color:var(--danger); font-size:13px; margin-top:8px; display:none; }
+@keyframes shake {
+  0%,100%{transform:translateX(0)}
+  20%{transform:translateX(-6px)}
+  40%{transform:translateX(6px)}
+  60%{transform:translateX(-4px)}
+  80%{transform:translateX(4px)}
+}
+
+/* ── Responsive (mobile for coordinators on the go) ── */
+@media(max-width:760px) {
+  .dash-layout { grid-template-columns:1fr; grid-template-rows:auto 350px; }
+  .sidebar { height:auto; max-height:50vh; overflow:hidden; }
+  .orders-list { max-height:calc(50vh - 160px); }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══ LOGIN SCREEN ═══════════════════════════════════════════ -->
+<div id="login-screen" class="login-wrap">
+  <div class="login-card">
+    <div class="login-logo">🛍️</div>
+    <h1>Course Correct</h1>
+    <p>Coordinator Dashboard — Enter your access code</p>
+    <div class="code-inputs" id="code-inputs">
+      <input class="code-digit" type="password" inputmode="numeric" maxlength="1" id="d0" oninput="onDigit(0)" onkeydown="onKey(event,0)">
+      <input class="code-digit" type="password" inputmode="numeric" maxlength="1" id="d1" oninput="onDigit(1)" onkeydown="onKey(event,1)">
+      <input class="code-digit" type="password" inputmode="numeric" maxlength="1" id="d2" oninput="onDigit(2)" onkeydown="onKey(event,2)">
+      <input class="code-digit" type="password" inputmode="numeric" maxlength="1" id="d3" oninput="onDigit(3)" onkeydown="onKey(event,3)">
+      <input class="code-digit" type="password" inputmode="numeric" maxlength="1" id="d4" oninput="onDigit(4)" onkeydown="onKey(event,4)">
+      <input class="code-digit" type="password" inputmode="numeric" maxlength="1" id="d5" oninput="onDigit(5)" onkeydown="onKey(event,5)">
+    </div>
+    <div class="login-err" id="login-err">❌ Wrong code — try again</div>
+    <div style="font-size:12px;color:var(--hint);margin-top:20px">🔒 Staff access only</div>
+  </div>
+</div>
+
+<!-- ═══ DASHBOARD (shown after login) ═════════════════════════ -->
+<div id="dash-screen" style="display:none">
+
+  <!-- Header -->
+  <div class="dash-header">
+    <div class="dash-logo">🛍️ Course <span>Correct</span> &nbsp;|&nbsp; <span style="color:var(--muted);font-weight:500;font-size:14px">Coordinator</span></div>
+    <div style="display:flex;align-items:center;gap:12px">
+      <a href="index.html" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;background:rgba(200,241,53,0.08);border:1px solid rgba(200,241,53,0.20);border-radius:10px;color:#C8F135;font-size:12px;font-weight:600;text-decoration:none;">← Shop</a>
+      <div class="dash-live">Live orders</div>
+      <div class="dash-badge" id="hdr-count">0</div>
+      <button onclick="doLogout()" style="background:transparent;border:1px solid var(--border2);color:var(--muted);padding:6px 12px;border-radius:8px;cursor:pointer;font-size:12px">Sign out</button>
+    </div>
+  </div>
+
+  <!-- Stats bar -->
+  <div class="stats-bar" id="stats-bar">
+    <div class="stat-item"><div class="stat-num stat-warn" id="s-pending">0</div><div class="stat-label">Pending</div></div>
+    <div class="stat-item"><div class="stat-num stat-blue" id="s-otw">0</div><div class="stat-label">On the way</div></div>
+    <div class="stat-item"><div class="stat-num stat-green" id="s-done">0</div><div class="stat-label">Delivered</div></div>
+    <div class="stat-item"><div class="stat-num stat-orange" id="s-rev">UGX 0</div><div class="stat-label">Today revenue</div></div>
+  </div>
+
+  <!-- Main layout -->
+  <div class="dash-layout">
+
+    <!-- Sidebar: order list -->
+    <div class="sidebar">
+      <div class="sidebar-top">
+        <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
+        <button class="filter-btn" onclick="setFilter('pending',this)">⏳ Pending</button>
+        <button class="filter-btn" onclick="setFilter('on-the-way',this)">🚴 On the way</button>
+        <button class="filter-btn" onclick="setFilter('delivered',this)">✅ Delivered</button>
+      </div>
+      <div class="orders-list" id="orders-list">
+        <div class="empty-state">
+          <div>📭</div>
+          <h3>No orders yet</h3>
+          <p>Orders will appear here in real time as customers place them.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Map panel -->
+    <div class="map-panel">
+      <div id="map"></div>
+
+      <!-- Legend overlay -->
+      <div class="map-overlay">
+        <h3>📍 Live order map</h3>
+        <div class="legend-item"><div class="legend-dot" style="background:#F59E0B"></div>Pending</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#60A5FA"></div>On the way</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#22C55E"></div>Delivered</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#EF4444"></div>No GPS</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Firebase + Dashboard logic -->
+<script>
+/* ── Firebase config ─────────────────────────────────────── */
+// REPLACE with your actual Firebase project config
+const firebaseConfig = {
+  apiKey:            "REPLACE_WITH_YOUR_API_KEY",
+  authDomain:        "REPLACE_WITH_YOUR_AUTH_DOMAIN",
+  projectId:         "REPLACE_WITH_YOUR_PROJECT_ID",
+  storageBucket:     "REPLACE_WITH_YOUR_STORAGE_BUCKET",
+  messagingSenderId: "REPLACE_WITH_YOUR_SENDER_ID",
+  appId:             "REPLACE_WITH_YOUR_APP_ID"
+};
+
+let db = null;
+try {
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.firestore();
+} catch(e) { console.log('Firebase not configured:', e.message); }
+
+/* ── Coordinator access code ─────────────────────────────────── */
+const ACCESS_CODE = '246800';   // ← change this to update the code
+let loggedIn = false;
+
+function onDigit(i) {
+  const el = document.getElementById('d' + i);
+  // Keep only last character (handles paste edge cases)
+  el.value = el.value.slice(-1);
+  el.classList.toggle('filled', el.value !== '');
+
+  // Auto-advance
+  if (el.value && i < 5) {
+    document.getElementById('d' + (i + 1)).focus();
+  }
+
+  // Auto-submit when all 6 filled
+  const code = Array.from({length:6}, (_,k) => document.getElementById('d'+k).value).join('');
+  if (code.length === 6) setTimeout(() => doLogin(), 80);
+}
+
+function onKey(e, i) {
+  if (e.key === 'Backspace') {
+    const el = document.getElementById('d' + i);
+    if (!el.value && i > 0) {
+      document.getElementById('d' + (i - 1)).focus();
+    }
+  }
+}
+
+function doLogin() {
+  const code  = Array.from({length:6}, (_,k) => document.getElementById('d'+k).value).join('');
+  const errEl = document.getElementById('login-err');
+
+  if (code === ACCESS_CODE) {
+    loggedIn = true;
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('dash-screen').style.display  = 'block';
+    initDashboard();
+  } else {
+    errEl.style.display = 'block';
+    // Shake all digits
+    for (let k=0;k<6;k++) {
+      const d = document.getElementById('d'+k);
+      d.classList.add('shake');
+      setTimeout(() => d.classList.remove('shake'), 400);
+    }
+    // Clear after short delay
+    setTimeout(() => {
+      for (let k=0;k<6;k++) {
+        const d = document.getElementById('d'+k);
+        d.value = ''; d.classList.remove('filled');
+      }
+      document.getElementById('d0').focus();
+      errEl.style.display = 'none';
+    }, 900);
+  }
+}
+
+function doLogout() {
+  loggedIn = false;
+  document.getElementById('dash-screen').style.display  = 'none';
+  document.getElementById('login-screen').style.display = 'block';
+  for (let k=0;k<6;k++) {
+    const d = document.getElementById('d'+k);
+    d.value = ''; d.classList.remove('filled');
+  }
+  setTimeout(() => document.getElementById('d0').focus(), 100);
+}
+
+/* ── State ── */
+let allOrders   = [];
+let currentFilter = 'all';
+let map         = null;
+let markers     = {};
+let selectedRef = null;
+
+/* ── Formatting ── */
+function fmt(n) { return 'UGX ' + Number(n).toLocaleString(); }
+
+function timeAgo(isoStr) {
+  if (!isoStr) return '';
+  const diff = Math.floor((Date.now() - new Date(isoStr)) / 1000);
+  if (diff < 60) return diff + 's ago';
+  if (diff < 3600) return Math.floor(diff/60) + 'm ago';
+  return Math.floor(diff/3600) + 'h ago';
+}
+
+/* ── Init dashboard ── */
+function initDashboard() {
+  // Init Leaflet map centred on Ndejje University
+  map = L.map('map', { zoomControl: true }).setView([0.4369, 32.5167], 13);
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors',
+    maxZoom: 19
+  }).addTo(map);
+
+  // Course Correct HQ marker (Ndejje University)
+  L.marker([0.4369, 32.5167], {
+    icon: L.divIcon({
+      html: '<div style="font-size:22px;filter:drop-shadow(0 2px 4px #000)">🏫</div>',
+      className: '', iconAnchor: [11, 22]
+    })
+  }).addTo(map).bindPopup('<b>Course Correct HQ</b><br>Ndejje University');
+
+  // Subscribe to real-time Firestore updates
+  if (db) {
+    db.collection('orders')
+      .orderBy('createdAt', 'desc')
+      .limit(100)
+      .onSnapshot(snap => {
+        allOrders = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        renderAll();
+      }, err => {
+        console.error('Firestore error:', err);
+        renderDemoData();
+      });
+  } else {
+    renderDemoData();
+  }
+}
+
+/* ── Demo data (shown when Firebase not configured) ── */
+function renderDemoData() {
+  allOrders = [
+    {
+      ref:'CC-DEMO1', name:'John Ssemakula', phone:'0772123456',
+      gps:{ lat:0.4369, lng:32.5167, accuracy:15 },
+      mapsLink:'https://maps.google.com/?q=0.4369,32.5167',
+      location:'Block B Room 12', status:'pending',
+      items:[{product:'Pen — Blue Plain',qty:2,price:2500,total:5000},{product:'Bread',qty:1,price:3000,total:3000}],
+      total:9000, createdAt: new Date(Date.now()-120000).toISOString()
+    },
+    {
+      ref:'CC-DEMO2', name:'Aisha Namutebi', phone:'0701987654',
+      gps:{ lat:0.4399, lng:32.5210, accuracy:22 },
+      mapsLink:'https://maps.google.com/?q=0.4399,32.521',
+      location:'Ndejje Town – Market', status:'on-the-way',
+      items:[{product:'Books',qty:3,price:3000,total:9000}],
+      total:10000, createdAt: new Date(Date.now()-600000).toISOString()
+    },
+    {
+      ref:'CC-DEMO3', name:'Robert Kato', phone:'0782345678',
+      gps:null, location:'Nansana, near Total petrol station',
+      status:'pending',
+      items:[{product:'Pen — Red Mix',qty:1,price:2500,total:2500}],
+      total:3500, createdAt: new Date(Date.now()-30000).toISOString()
+    },
+    {
+      ref:'CC-DEMO4', name:'Fiona Nakato', phone:'0755111222',
+      gps:{ lat:0.3350, lng:32.5820, accuracy:10 },
+      mapsLink:'https://maps.google.com/?q=0.335,32.582',
+      location:'Kampala – Wandegeya', status:'delivered',
+      items:[{product:'Bread',qty:2,price:3000,total:6000},{product:'Pen — Blue Plain',qty:1,price:2500,total:2500}],
+      total:9500, createdAt: new Date(Date.now()-3600000).toISOString()
+    },
+  ];
+  renderAll();
+}
+
+/* ── Filter ── */
+function setFilter(filter, btn) {
+  currentFilter = filter;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderOrderList();
+}
+
+/* ── Render everything ── */
+function renderAll() {
+  renderStats();
+  renderOrderList();
+  renderMapMarkers();
+}
+
+function renderStats() {
+  const today = new Date().toDateString();
+  const pending  = allOrders.filter(o => o.status === 'pending').length;
+  const otw      = allOrders.filter(o => o.status === 'on-the-way').length;
+  const done     = allOrders.filter(o => o.status === 'delivered').length;
+  const revenue  = allOrders
+    .filter(o => o.status === 'delivered' && new Date(o.createdAt).toDateString() === today)
+    .reduce((s,o) => s + (o.total || 0), 0);
+
+  document.getElementById('s-pending').textContent = pending;
+  document.getElementById('s-otw').textContent     = otw;
+  document.getElementById('s-done').textContent    = done;
+  document.getElementById('s-rev').textContent     = fmt(revenue);
+  document.getElementById('hdr-count').textContent = allOrders.filter(o => o.status !== 'delivered' && o.status !== 'cancelled').length;
+}
+
+function renderOrderList() {
+  const list = document.getElementById('orders-list');
+  const filtered = currentFilter === 'all'
+    ? allOrders
+    : allOrders.filter(o => o.status === currentFilter);
+
+  if (filtered.length === 0) {
+    list.innerHTML = `<div class="empty-state"><div>📭</div><h3>No orders</h3><p>Nothing matches this filter yet.</p></div>`;
+    return;
+  }
+
+  list.innerHTML = filtered.map(o => {
+    const hasGps    = o.gps && o.gps.lat;
+    const statusCls = 'status-' + (o.status || 'pending').replace(' ','-');
+    const statusLbl = { pending:'⏳ Pending', 'on-the-way':'🚴 On the way', delivered:'✅ Delivered', cancelled:'❌ Cancelled' }[o.status] || o.status;
+    const items     = (o.items||[]).map(i => `${i.product} ×${i.qty}`).join(', ');
+    const selected  = selectedRef === o.ref ? 'selected' : '';
+
+    return `<div class="order-card ${selected} ${hasGps?'':'no-gps'}" onclick="selectOrder('${o.ref}')">
+      <div class="oc-top">
+        <span class="oc-ref">${o.ref}</span>
+        <span class="oc-time">${timeAgo(o.createdAt)}</span>
+      </div>
+      ${!hasGps ? '<div class="no-gps-badge">⚠️ No GPS — manual location</div>' : ''}
+      <div class="oc-name">${o.name || '—'}</div>
+      <div class="oc-phone">📞 ${o.phone || '—'}</div>
+      <div class="oc-items">🛍️ ${items || '—'}</div>
+      <div class="oc-location"><strong>📍</strong> ${o.location || '—'}${hasGps ? ` <span style="color:var(--hint);font-size:11px">(±${o.gps.accuracy}m)</span>` : ''}</div>
+      <div class="oc-bottom">
+        <span class="oc-total">${fmt(o.total||0)}</span>
+        <span class="status-pill ${statusCls}">${statusLbl}</span>
+      </div>
+      <div class="oc-actions">
+        ${hasGps ? `<button class="btn-map" onclick="event.stopPropagation();flyToOrder('${o.ref}')">🗺️ Map</button>` : ''}
+        ${hasGps ? `<button onclick="event.stopPropagation();openGoogleMaps('${o.ref}')">📱 Google Maps</button>` : ''}
+        ${o.status === 'pending'     ? `<button class="btn-deliver" onclick="event.stopPropagation();updateStatus('${o.id}','on-the-way')">🚴 Start delivery</button>` : ''}
+        ${o.status === 'on-the-way' ? `<button class="btn-deliver" onclick="event.stopPropagation();updateStatus('${o.id}','delivered')">✅ Mark delivered</button>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderMapMarkers() {
+  if (!map) return;
+
+  // Clear old markers
+  Object.values(markers).forEach(m => map.removeLayer(m));
+  markers = {};
+
+  const colours = { pending:'#F59E0B', 'on-the-way':'#60A5FA', delivered:'#22C55E', cancelled:'#EF4444' };
+
+  allOrders.forEach(o => {
+    if (!o.gps || !o.gps.lat) return;
+    const colour = colours[o.status] || '#F59E0B';
+    const icon = L.divIcon({
+      html: `<div style="
+        width:28px;height:28px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);
+        background:${colour};border:2px solid rgba(255,255,255,0.8);
+        box-shadow:0 2px 8px rgba(0,0,0,0.5);
+        display:flex;align-items:center;justify-content:center;
+      "><span style="transform:rotate(45deg);font-size:12px">${o.status==='delivered'?'✅':o.status==='on-the-way'?'🚴':'🛍️'}</span></div>`,
+      className: '', iconAnchor: [14, 28]
+    });
+
+    const marker = L.marker([o.gps.lat, o.gps.lng], { icon })
+      .addTo(map)
+      .bindPopup(`
+        <div style="font-family:system-ui;min-width:180px">
+          <div style="font-weight:700;color:#FF6B35;font-size:13px;margin-bottom:4px">${o.ref}</div>
+          <div style="font-size:13px;font-weight:600;margin-bottom:2px">${o.name}</div>
+          <div style="font-size:12px;color:#666;margin-bottom:6px">📞 ${o.phone}</div>
+          <div style="font-size:12px;margin-bottom:6px">📍 ${o.location || 'GPS only'}</div>
+          <div style="font-size:11px;color:#999">±${o.gps.accuracy}m accuracy</div>
+          <a href="${o.mapsLink}" target="_blank" style="display:block;margin-top:8px;text-align:center;padding:5px 10px;background:#FF6B35;color:#fff;border-radius:6px;font-size:12px;font-weight:600;text-decoration:none">📱 Open in Google Maps</a>
+        </div>
+      `);
+
+    markers[o.ref] = marker;
+  });
+}
+
+/* ── Interactions ── */
+function selectOrder(ref) {
+  selectedRef = ref;
+  renderOrderList();
+  flyToOrder(ref);
+}
+
+function flyToOrder(ref) {
+  const order = allOrders.find(o => o.ref === ref);
+  if (!order || !order.gps) return;
+  map.flyTo([order.gps.lat, order.gps.lng], 17, { duration: 1.2 });
+  if (markers[ref]) markers[ref].openPopup();
+}
+
+function openGoogleMaps(ref) {
+  const order = allOrders.find(o => o.ref === ref);
+  if (order && order.mapsLink) window.open(order.mapsLink, '_blank');
+}
+
+async function updateStatus(docId, newStatus) {
+  if (!db) {
+    // Demo: update in memory
+    const o = allOrders.find(o => o.id === docId);
+    if (o) o.status = newStatus;
+    renderAll();
+    return;
+  }
+  try {
+    await db.collection('orders').doc(docId).update({ status: newStatus });
+  } catch(e) {
+    console.error('Update failed:', e);
+  }
+}
+</script>
+</body>
+</html>

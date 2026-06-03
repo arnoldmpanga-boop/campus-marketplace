@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Course Correct — Campus Marketplace</title>
+<meta name="description" content="Campus essentials delivered to you at Ndejje University. Pens, Bread, Books and more."/>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+<!-- Stylesheet (external) -->
+<link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+<!-- ─── HEADER ───────────────────────────────────────────────── -->
+<header>
+  <a class="logo" href="#">
+    <div class="logo-icon">🛍️</div>
+    <div class="logo-text">Course <span>Correct</span></div>
+  </a>
+  <div style="display:flex;align-items:center;gap:10px">
+    <a class="dashboard-btn" href="dashboard.html">⚙️ Dashboard</a>
+    <button class="cart-btn" onclick="goCheckout()">
+      🛒 <span id="cart-label">Cart</span>
+      <span class="cart-badge" id="cart-badge"></span>
+    </button>
+  </div>
+</header>
+
+<!-- ═══ SHOP VIEW ════════════════════════════════════════════════ -->
+<div id="view-shop" class="view active">
+
+  <div class="hero">
+    <div class="hero-chip">📍 Ndejje University · Ndejje Town · Kampala</div>
+    <h1>Campus Essentials,<br><span>Delivered to You</span></h1>
+    <p>Order pens, bread, books and more — we deliver to Ndejje University, Ndejje Town Council and across Kampala.</p>
+  </div>
+
+  <div class="section-label">Our Products</div>
+
+  <div class="products-grid">
+
+    <!-- Card 1 · Blue Pen -->
+    <div class="product-card">
+      <div class="card-image">
+        <img
+          src="images/blue-pen.webp"
+          alt="Blue ballpoint pen"
+          onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"/>
+        <div class="card-image-fallback" style="display:none">✏️</div>
+      </div>
+      <div class="card-top">
+        <div class="card-icon-row">
+          <div class="card-icon" style="background:rgba(45,212,191,0.12)">✏️</div>
+          <div class="card-tag" style="background:rgba(45,212,191,0.12);color:#2DD4BF;border-color:rgba(45,212,191,0.25)">Stationery</div>
+        </div>
+        <div class="card-name">Pen</div>
+        <div class="card-sub">Blue — Plain ink</div>
+        <div class="card-desc">Smooth-writing blue ballpoint pen. Great for notes, assignments and exams.</div>
+      </div>
+      <div class="card-bottom">
+        <div class="card-price">UGX 2,500 <small>each</small></div>
+        <div class="qty-controls" id="ctrl-1">
+          <button class="add-btn" onclick="add(1)">+ Add</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 2 · Red Pen -->
+    <div class="product-card">
+      <div class="card-image">
+        <img
+          src="images/red-pen.webp"
+          alt="Red ballpoint pen"
+          onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"/>
+        <div class="card-image-fallback" style="display:none">🖊️</div>
+      </div>
+      <div class="card-top">
+        <div class="card-icon-row">
+          <div class="card-icon" style="background:rgba(244,114,182,0.12)">🖊️</div>
+          <div class="card-tag" style="background:rgba(244,114,182,0.12);color:#F472B6;border-color:rgba(244,114,182,0.25)">Stationery</div>
+        </div>
+        <div class="card-name">Pen</div>
+        <div class="card-sub">Red — Mix ink</div>
+        <div class="card-desc">Bold red ballpoint pen. Perfect for marking, correction and highlighting.</div>
+      </div>
+      <div class="card-bottom">
+        <div class="card-price">UGX 2,500 <small>each</small></div>
+        <div class="qty-controls" id="ctrl-2">
+          <button class="add-btn" onclick="add(2)">+ Add</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 3 · Bread -->
+    <div class="product-card">
+      <div class="card-image">
+        <img
+          src="images/bread.jpg"
+          alt="Fresh soft bread loaf"
+          onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"/>
+        <div class="card-image-fallback" style="display:none">🍞</div>
+      </div>
+      <div class="card-top">
+        <div class="card-icon-row">
+          <div class="card-icon" style="background:rgba(252,211,77,0.12)">🍞</div>
+          <div class="card-tag" style="background:rgba(252,211,77,0.12);color:#FCD34D;border-color:rgba(252,211,77,0.25)">Food</div>
+        </div>
+        <div class="card-name">Bread</div>
+        <div class="card-sub">Fresh soft loaf</div>
+        <div class="card-desc">Freshly baked soft bread delivered to your location on campus.</div>
+      </div>
+      <div class="card-bottom">
+        <div class="card-price">UGX 3,000 <small>each</small></div>
+        <div class="qty-controls" id="ctrl-3">
+          <button class="add-btn" onclick="add(3)">+ Add</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 4 · Books -->
+    <div class="product-card">
+      <div class="card-image">
+        <img
+          src="images/exercise-book.jpg"
+          alt="Exercise book"
+          onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"/>
+        <div class="card-image-fallback" style="display:none">📗</div>
+      </div>
+      <div class="card-top">
+        <div class="card-icon-row">
+          <div class="card-icon" style="background:rgba(200,241,53,0.10)">📗</div>
+          <div class="card-tag" style="background:rgba(200,241,53,0.10);color:#C8F135;border-color:rgba(200,241,53,0.25)">Academic</div>
+        </div>
+        <div class="card-name">Books</div>
+        <div class="card-sub">Exercise book</div>
+        <div class="card-desc">Quality ruled exercise book for all subjects. 96 pages, A4 size.</div>
+      </div>
+      <div class="card-bottom">
+        <div class="card-price">UGX 3,000 <small>each</small></div>
+        <div class="qty-controls" id="ctrl-4">
+          <button class="add-btn" onclick="add(4)">+ Add</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /products-grid -->
+
+  <div style="height:80px"></div>
+
+  <!-- Floating cart bar -->
+  <div class="cart-bar" id="cart-bar" onclick="goCheckout()">
+    <div class="cart-bar-left">🛒 <span id="bar-label">0 items</span> in cart</div>
+    <div class="cart-bar-right"><span id="bar-total">UGX 0</span> → Checkout</div>
+  </div>
+
+  <footer>
+    📍 Ndejje University · Ndejje Town Council · Kampala &nbsp;·&nbsp; WhatsApp us for enquiries
+  </footer>
+
+</div><!-- /view-shop -->
+
+<!-- ═══ CHECKOUT VIEW ═════════════════════════════════════════════ -->
+<div id="view-checkout" class="view">
+  <div class="checkout-wrap">
+    <button class="back-btn" onclick="goShop()">← Back to shop</button>
+
+    <!-- Order summary -->
+    <div class="section-card">
+      <div class="section-card-header">📋 Your Order</div>
+      <div class="section-card-body">
+        <div id="order-rows"></div>
+        <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:4px">
+          <div class="order-total">
+            <span>Total</span>
+            <span class="total-val" id="checkout-total">UGX 0</span>
+          </div>
+        </div>
+        <div class="rider-notice">
+          🛵 <strong>DELIVERY FEE TO BE PAID DIRECT TO THE RIDER</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- Customer details -->
+    <div class="section-card">
+      <div class="section-card-header">👤 Your Details</div>
+      <div class="section-card-body">
+        <div class="form-grid">
+          <div class="field">
+            <label>Full name</label>
+            <input type="text" id="f-name" placeholder="e.g. John Ssemakula"
+                   oninput="clrErr(this,'err-name')">
+            <span class="field-err" id="err-name">Name is required</span>
+          </div>
+          <div class="field">
+            <label>Your phone number</label>
+            <input type="tel" id="f-phone" placeholder="e.g. 0772 123 456"
+                   oninput="clrErr(this,'err-phone')">
+            <span class="field-err" id="err-phone">Enter a valid phone number</span>
+          </div>
+          <!-- LIVE LOCATION SECTION -->
+          <div class="field">
+            <label>📍 Your delivery location</label>
+
+            <!-- GPS Pin button -->
+            <div class="gps-box" id="gps-box">
+              <div class="gps-icon">📍</div>
+              <div class="gps-text">
+                <div class="gps-title" id="gps-title">Share your live location</div>
+                <div class="gps-sub" id="gps-sub">We'll deliver right to your exact spot</div>
+              </div>
+              <button class="gps-btn" id="gps-btn" onclick="shareLocation()">📡 Pin me</button>
+            </div>
+
+            <!-- Mini map preview shown after GPS acquired -->
+            <div id="gps-map-wrap" style="display:none;margin-top:10px;border-radius:12px;overflow:hidden;border:1px solid var(--border2)">
+              <iframe id="gps-map" style="width:100%;height:200px;border:none" loading="lazy"></iframe>
+            </div>
+
+            <span class="field-err" id="err-location">Please share your location so we can deliver to you</span>
+          </div>
+
+          <!-- Manual landmark fallback -->
+          <div class="field">
+            <label>Landmark / extra directions <span style="color:var(--hint);font-weight:400">(optional but helpful)</span></label>
+            <input type="text" id="f-location"
+                   placeholder="e.g. Room B12, near the blue gate, next to Shoprite…">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MoMo Payment -->
+    <div class="section-card">
+      <div class="section-card-header">💳 Payment — MTN MoMo</div>
+      <div class="section-card-body">
+
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px">
+          <div class="momo-logo">MTN</div>
+          <div>
+            <div style="font-size:15px;font-weight:600">MTN Mobile Money</div>
+            <div style="font-size:13px;color:var(--muted)">Send the exact amount to the number below</div>
+          </div>
+        </div>
+
+        <div class="momo-step">
+          <div class="momo-num">1</div>
+          <div class="momo-text">Dial <strong>*165*3#</strong> on your phone or open your MTN MoMo app</div>
+        </div>
+
+        <div class="momo-step">
+          <div class="momo-num">2</div>
+          <div class="momo-text">Send exactly <strong id="pay-amount">UGX 0</strong> to:</div>
+        </div>
+
+        <!-- Phone box — number hidden until Reveal is clicked -->
+        <div class="phone-box" id="phone-box">
+          <div class="phone-masked" id="phone-display">•••• ••• •••</div>
+          <div class="phone-actions">
+            <button class="reveal-btn" onclick="revealPhone()">👁 Reveal</button>
+            <button class="copy-btn"   onclick="copyPhone(this)">📋 Copy</button>
+          </div>
+        </div>
+
+        <div class="momo-step">
+          <div class="momo-num">3</div>
+          <div class="momo-text">After paying, enter your <strong>MoMo transaction ID</strong> from the confirmation SMS:</div>
+        </div>
+
+        <div class="field" style="margin-top:8px">
+          <input type="text" id="f-txid"
+                 placeholder="e.g. MP250529.1234.A56789"
+                 style="font-family:monospace;letter-spacing:1px"
+                 oninput="clrErr(this,'err-txid')">
+          <span class="field-err" id="err-txid">Enter the transaction ID from your MoMo SMS</span>
+        </div>
+
+      </div>
+    </div>
+
+    <button class="place-order-btn" id="place-btn" onclick="placeOrder()">
+      ✅ Confirm & Place Order
+    </button>
+    <div style="text-align:center;font-size:12px;color:var(--hint)">
+      Payment goes directly to Course Correct via MTN MoMo
+    </div>
+
+  </div>
+</div><!-- /view-checkout -->
+
+<!-- ═══ SUCCESS VIEW ══════════════════════════════════════════════ -->
+<div id="view-success" class="view">
+  <div class="success-wrap">
+    <div class="success-circle">✅</div>
+    <div>
+      <div style="font-size:24px;font-weight:800;margin-bottom:6px">Order Placed! 🎉</div>
+      <div class="success-ref" id="success-ref">CC-XXXXXX</div>
+    </div>
+    <div style="font-size:15px;color:var(--muted);max-width:320px;line-height:1.7">
+      Your order has been received. We will deliver it to your campus location shortly.
+    </div>
+
+    <div class="section-card" style="width:100%;text-align:left">
+      <div class="section-card-header">📦 Order Summary</div>
+      <div class="section-card-body" id="success-items"></div>
+    </div>
+
+    <div class="success-note">
+      Payment of <span id="success-amount"></span> sent to
+      <strong><span id="success-phone" class="success-phone-masked"></span></strong> (Course Correct).<br>
+      Save your MoMo transaction ID as proof of payment.<br><br>
+      Questions? Call or WhatsApp us on the same number.
+    </div>
+
+    <button class="shop-again" onclick="startOver()">🔄 Shop Again</button>
+  </div>
+</div><!-- /view-success -->
+
+<!-- Script (external) -->
+<script src="script.js"></script>
+</body>
+</html>
